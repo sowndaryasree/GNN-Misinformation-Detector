@@ -3,271 +3,81 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TruthNode — Misinformation Detection Model (GNN)</title>
+  <title>TruthNode</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
+  <header class="minimal-header">
     <div class="brand">
-      <img src="/favicon.svg" alt="TruthNode" width="30" height="30" />
-      <div>
-        <span class="brand-title">TruthNode</span>
-        <span class="brand-sub">Early Propagation-Based Misinformation Detection (GraphSAGE GNN)</span>
-      </div>
+      <img src="/favicon.svg" alt="TruthNode" width="24" height="24" />
+      <span>TruthNode</span>
     </div>
-
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="studio" type="button">Live Claim &amp; Network Analyzer</button>
-      <button class="tab" data-tab="benchmark" type="button">UPFD Test Lab (10 Graphs)</button>
-      <button class="tab" data-tab="metrics" type="button">221-Graph Evaluation</button>
-    </nav>
   </header>
 
-  <main class="container">
-    <div class="disclaimer-banner">
-      <strong>Research Prototype Notice:</strong> Outputs reflect statistical similarity to propagation cascades in the UPFD PolitiFact dataset (2-layer GraphSAGE), not automated fact-checking.
-    </div>
+  <main class="stage">
+    <div class="center-wrap">
+      <h1 class="hero-title">Detect fake news &amp; viral cascades in seconds</h1>
 
-    <!-- ==================== TAB 1: LIVE CLAIM & NETWORK ANALYZER ==================== -->
-    <section id="tab-studio" class="tab-panel active">
-      <div class="grid-two">
-        <div class="card">
-          <h2>1. Analyze Claim &amp; Propagation Network</h2>
-          <p class="muted">Paste a news headline/forward, simulate a spread topology, or upload a custom <code>source,target</code> retweet CSV/JSON graph.</p>
+      <div class="prompt-box">
+        <div id="filePill" class="file-pill hidden">
+          <span id="fileNameLabel">cascade.csv</span>
+          <button id="removeFileBtn" type="button" aria-label="Remove file">&times;</button>
+        </div>
 
-          <label class="field-label" for="claimInput">News Headline / Social Forward Text</label>
-          <textarea id="claimInput" rows="3" placeholder="Paste a news headline or forwarded claim...">BREAKING: Secret bank freeze tonight! Withdraw all cash immediately before 10 PM — share with everyone!</textarea>
+        <textarea
+          id="claimInput"
+          rows="3"
+          placeholder="Paste a news headline, WhatsApp forward, or upload a retweet CSV/JSON..."
+        ></textarea>
 
-          <div class="preset-row">
-            <button class="chip" data-preset="viral_fake" type="button">Preset: Urgent Hoax</button>
-            <button class="chip" data-preset="organic_real" type="button">Preset: Official Update</button>
-            <button class="chip" data-preset="bot_burst" type="button">Preset: Bot Spike</button>
-            <button id="downloadSampleCsvBtn" class="chip" type="button">&#8595; Sample Retweet CSV</button>
-          </div>
+        <div class="prompt-toolbar">
+          <div class="toolbar-left">
+            <button class="icon-btn preset-chip" data-preset="viral_fake" type="button">Fake Hoax</button>
+            <button class="icon-btn preset-chip" data-preset="organic_real" type="button">Official News</button>
+            <button class="icon-btn preset-chip" data-preset="bot_burst" type="button">Bot Spike</button>
 
-          <div class="controls-row">
-            <div class="control-box">
-              <label class="field-label" for="topologySelect">Propagation Topology</label>
-              <select id="topologySelect">
-                <option value="echo_burst">Viral Echo-Chamber Burst (Multi-hop cascade)</option>
-                <option value="bot_chain">Bot-Amplified Chain (Rapid 1-hop star burst)</option>
-                <option value="organic_tree">Organic Discussion Tree (Balanced replies)</option>
-                <option value="custom_upload" disabled>Uploaded Custom Retweet Graph</option>
-              </select>
-            </div>
-
-            <div class="control-box">
-              <label class="field-label" for="simHopSlider">Early Detection Window: <span id="simHopLabel" class="accent">Full Cascade</span></label>
-              <input id="simHopSlider" type="range" min="1" max="4" value="4" />
-            </div>
-          </div>
-
-          <div class="btn-row">
-            <button id="analyzeSimBtn" class="btn btn-primary" type="button">Run GraphSAGE Analysis</button>
-            <label class="btn btn-secondary file-btn" for="graphFileInput">
-              &#8593; Upload CSV / JSON Graph
+            <label class="icon-btn" for="graphFileInput" title="Upload source,target CSV or JSON graph">
+              <span>&#8593; Upload Graph CSV</span>
               <input id="graphFileInput" type="file" accept=".csv,.json,.txt" hidden />
             </label>
-            <button id="addRetweetBtn" class="btn btn-secondary" type="button">+ Add Retweet</button>
-            <button id="playSimBtn" class="btn btn-secondary" type="button">&#9654; Animate</button>
           </div>
 
-          <div class="result-card" id="simResultCard">
-            <div class="result-header">
-              <div>
-                <span class="small-label">GRAPHSAGE PREDICTION</span>
-                <div class="verdict" id="simVerdict">SUSPICIOUS / FAKE PATTERN</div>
-              </div>
-              <div class="risk-box">
-                <span class="small-label">RISK SCORE</span>
-                <div class="risk-num" id="simRiskScore">84%</div>
-              </div>
-            </div>
-
-            <div class="prob-bars">
-              <div class="prob-row">
-                <span>Real Pattern Probability</span>
-                <span id="simRealPct">16.0%</span>
-              </div>
-              <div class="bar-track"><div id="simRealBar" class="bar-fill real" style="width: 16%"></div></div>
-
-              <div class="prob-row">
-                <span>Fake Pattern Probability (GraphSAGE)</span>
-                <span id="simFakePct">84.0%</span>
-              </div>
-              <div class="bar-track"><div id="simFakeBar" class="bar-fill fake" style="width: 84%"></div></div>
-
-              <div class="prob-row">
-                <span>Baseline MLP (Ignores Graph Edges)</span>
-                <span id="simBasePct">61.0%</span>
-              </div>
-              <div class="bar-track"><div id="simBaseBar" class="bar-fill base" style="width: 61%"></div></div>
-            </div>
-
-            <div class="explain-box" id="simExplainBox"></div>
-
-            <div class="export-row">
-              <button id="exportPngBtn" class="btn btn-secondary btn-sm" type="button">&#128248; Download Audit PNG</button>
-              <button id="exportJsonBtn" class="btn btn-secondary btn-sm" type="button">&#128196; Export JSON Report</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head-row">
-            <h2>Interactive Propagation Cascade</h2>
-            <span class="badge" id="simNodeBadge">34 Nodes &middot; 33 Edges</span>
-          </div>
-          <p class="muted">Click any visible node on the canvas to attach a new sharer and watch the GNN recalculate live.</p>
-          <div class="canvas-wrap">
-            <canvas id="simCanvas" width="620" height="520"></canvas>
-          </div>
-          <div class="legend">
-            <span><i class="dot root"></i> Source Post (Root)</span>
-            <span><i class="dot hop1"></i> Hop 1 (Direct Shares)</span>
-            <span><i class="dot hop2"></i> Hop 2+ (Cascades)</span>
-            <span><i class="dot hidden-node"></i> Unseen Future Hops</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 2: UPFD HELD-OUT BENCHMARK LAB ==================== -->
-    <section id="tab-benchmark" class="tab-panel">
-      <div class="grid-two">
-        <div class="card">
-          <h2>Held-Out UPFD PolitiFact Test Graphs</h2>
-          <p class="muted">Inference runs directly in your browser using the exact exported PyTorch weights (<code>gnn_weights.json</code> &amp; <code>baseline_weights.json</code>).</p>
-
-          <div class="controls-row">
-            <div class="control-box">
-              <label class="field-label" for="sampleSelect">Select Held-Out Test Graph</label>
-              <select id="sampleSelect"></select>
-            </div>
-            <div class="control-box">
-              <label class="field-label" for="upfdHopSlider">Visible Retweet Levels (K): <span id="upfdHopLabel" class="accent">Full Graph</span></label>
-              <input id="upfdHopSlider" type="range" min="1" max="5" value="5" />
-            </div>
-          </div>
-
-          <div class="btn-row">
-            <button id="playUpfdBtn" class="btn btn-secondary" type="button">&#9654; Replay Early Detection (K=1 &rarr; Full)</button>
-            <button id="runAuditBtn" class="btn btn-primary" type="button">Run All 10 Held-Out Graphs</button>
-          </div>
-
-          <div class="result-card">
-            <div class="result-header">
-              <div>
-                <span class="small-label">MODEL PREDICTION</span>
-                <div class="verdict" id="upfdVerdict">LOADING...</div>
-              </div>
-              <div class="risk-box">
-                <span class="small-label">GROUND TRUTH (POLITIFACT)</span>
-                <div class="truth-pill" id="upfdTruth">—</div>
-              </div>
-            </div>
-
-            <div class="prob-bars">
-              <div class="prob-row">
-                <span>GraphSAGE (Uses Network Structure)</span>
-                <span id="upfdGnnPct">—</span>
-              </div>
-              <div class="bar-track"><div id="upfdGnnBar" class="bar-fill fake" style="width: 0%"></div></div>
-
-              <div class="prob-row">
-                <span>Baseline MLP (Node Features Only)</span>
-                <span id="upfdBasePct">—</span>
-              </div>
-              <div class="bar-track"><div id="upfdBaseBar" class="bar-fill base" style="width: 0%"></div></div>
-            </div>
-
-            <p class="muted small-note" id="upfdStatsNote"></p>
-          </div>
-
-          <div id="auditTableWrap" class="table-wrap hidden"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head-row">
-            <h2>Radial Retweet Tree</h2>
-            <span class="badge" id="upfdNodeBadge">—</span>
-          </div>
-          <p class="muted">Concentric rings represent hop distance $K$ from the news source (red star). Grey nodes are hidden when simulating early detection.</p>
-          <div class="canvas-wrap">
-            <canvas id="upfdCanvas" width="620" height="520"></canvas>
-          </div>
-          <div class="legend">
-            <span><i class="dot root"></i> News Root</span>
-            <span><i class="dot hop1"></i> Hop 1</span>
-            <span><i class="dot hop2"></i> Hop 2+</span>
-            <span><i class="dot hidden-node"></i> Hidden (&gt; K hops)</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 3: 221-GRAPH EVALUATION ==================== -->
-    <section id="tab-metrics" class="tab-panel">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="small-label">GRAPHSAGE TEST ACCURACY (5 SEEDS)</span>
-          <div class="kpi-val accent">80.0% &plusmn; 1.5%</div>
-          <span class="muted">221 unseen PolitiFact graphs</span>
-        </div>
-        <div class="kpi-card">
-          <span class="small-label">BASELINE MLP ACCURACY</span>
-          <div class="kpi-val">77.0% &plusmn; 0.4%</div>
-          <span class="muted">Ignores graph edges (+3.0% GNN gain)</span>
-        </div>
-        <div class="kpi-card">
-          <span class="small-label">1-HOP EARLY DETECTION (K=1)</span>
-          <div class="kpi-val accent">79.2% Acc</div>
-          <span class="muted">Using only 61.1% of cascade nodes</span>
-        </div>
-        <div class="kpi-card">
-          <span class="small-label">2-HOP CONVERGENCE (K=2)</span>
-          <div class="kpi-val">81.0% Acc</div>
-          <span class="muted">Matches full-graph accuracy (Seed 0)</span>
+          <button id="analyzeBtn" class="send-btn" type="button" aria-label="Analyze claim">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div class="grid-two">
-        <div class="card">
-          <h2>Early Detection Performance Across Retweet Hops</h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Visible Window</th>
-                  <th>Nodes Seen</th>
-                  <th>Baseline Acc</th>
-                  <th>GraphSAGE Acc</th>
-                  <th>GraphSAGE Macro-F1</th>
-                </tr>
-              </thead>
-              <tbody id="earlyTableBody"></tbody>
-            </table>
+      <div id="resultCard" class="response-card hidden">
+        <div class="response-top">
+          <div class="status-group">
+            <span id="verdictBadge" class="status-badge fake">Suspicious / Fake &bull; 81% Risk</span>
+            <span id="networkMeta" class="meta-text">43 nodes &bull; 42 links</span>
+          </div>
+
+          <div class="toolbar-left">
+            <button id="animateBtn" class="icon-btn" type="button">&#9654; Animate</button>
+            <button id="addShareBtn" class="icon-btn" type="button">+ Add Share</button>
+            <button id="saveCardBtn" class="icon-btn" type="button">Save Card</button>
+            <button id="resetBtn" class="icon-btn" type="button">+ Check Another</button>
           </div>
         </div>
 
-        <div class="card">
-          <h2>Model Architecture &amp; Confusion Matrix (Seed 0)</h2>
-          <ul class="arch-list">
-            <li><strong>Dataset:</strong> UPFD PolitiFact (62 Train / 31 Val / 221 Test graphs, 300-D spaCy node embeddings).</li>
-            <li><strong>Layer 1:</strong> <code>SAGEConv(300 &rarr; 64)</code> + ReLU + Dropout (0.5) aggregating neighbor means.</li>
-            <li><strong>Layer 2:</strong> <code>SAGEConv(64 &rarr; 64)</code> + ReLU capturing 2-hop propagation structure.</li>
-            <li><strong>Readout:</strong> Global Mean Pooling &rarr; <code>Linear(64 &rarr; 2)</code> &rarr; Softmax Risk Score.</li>
-          </ul>
-          <div class="cm-grid">
-            <div class="cm-cell good"><strong>94</strong><span>True Real (87.0% Recall)</span></div>
-            <div class="cm-cell warn"><strong>14</strong><span>False Fake (FP)</span></div>
-            <div class="cm-cell warn"><strong>28</strong><span>Missed Fake (FN)</span></div>
-            <div class="cm-cell good"><strong>85</strong><span>True Fake (85.9% Prec)</span></div>
+        <div class="canvas-box">
+          <canvas id="simCanvas" width="460" height="320"></canvas>
+          <div class="mini-legend">
+            <span><i class="dot root"></i> Source Post</span>
+            <span><i class="dot hop1"></i> Direct Shares</span>
+            <span><i class="dot hop2"></i> Viral Cascades</span>
           </div>
         </div>
+
+        <ul id="reasonList" class="reason-list"></ul>
       </div>
-    </section>
+    </div>
   </main>
 
   <script src="app.js"></script>
