@@ -2,7 +2,7 @@
 
 **TruthNode** is an interactive graph machine learning web application that detects deceptive news cascades early by analyzing social retweet propagation graphs with a **2-layer GraphSAGE Graph Neural Network** trained on the **UPFD (PolitiFact)** dataset.
 
-🔗 **Live Demo:** [truthnode.vercel.app](https://truthnode.vercel.app)
+🔗 **Live Demo:** [truthnode-gnn.vercel.app](https://truthnode-gnn.vercel.app)
 
 ---
 
