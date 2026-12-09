@@ -477,3 +477,22 @@ th {
     grid-template-columns: 1fr;
   }
 }
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.export-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-sm {
+  padding: 6px 11px;
+  font-size: 12px;
+}

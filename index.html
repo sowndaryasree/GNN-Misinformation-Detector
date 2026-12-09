@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TruthNode — Early Fake News Propagation Detection (GNN)</title>
+  <title>TruthNode — Misinformation Detection Model (GNN)</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,13 +12,13 @@
     <div class="brand">
       <img src="/favicon.svg" alt="TruthNode" width="30" height="30" />
       <div>
-        <span class="brand-title">TruthNode GNN</span>
-        <span class="brand-sub">Early Propagation-Based Misinformation Detector</span>
+        <span class="brand-title">TruthNode</span>
+        <span class="brand-sub">Early Propagation-Based Misinformation Detection (GraphSAGE GNN)</span>
       </div>
     </div>
 
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="studio" type="button">Live Claim &amp; Spread Studio</button>
+      <button class="tab active" data-tab="studio" type="button">Live Claim &amp; Network Analyzer</button>
       <button class="tab" data-tab="benchmark" type="button">UPFD Test Lab (10 Graphs)</button>
       <button class="tab" data-tab="metrics" type="button">221-Graph Evaluation</button>
     </nav>
@@ -26,32 +26,34 @@
 
   <main class="container">
     <div class="disclaimer-banner">
-      <strong>Research Prototype Notice:</strong> Predictions reflect statistical similarity to propagation cascades in the UPFD PolitiFact dataset (GraphSAGE 2-layer GNN), not automated fact-checking.
+      <strong>Research Prototype Notice:</strong> Outputs reflect statistical similarity to propagation cascades in the UPFD PolitiFact dataset (2-layer GraphSAGE), not automated fact-checking.
     </div>
 
-    <!-- ==================== TAB 1: LIVE CLAIM & SPREAD STUDIO ==================== -->
+    <!-- ==================== TAB 1: LIVE CLAIM & NETWORK ANALYZER ==================== -->
     <section id="tab-studio" class="tab-panel active">
       <div class="grid-two">
         <div class="card">
-          <h2>1. Test a Headline &amp; Simulate Network Spread</h2>
-          <p class="muted">Enter any news claim or social forward and choose how it spreads across users, or click nodes on the graph to grow the cascade live.</p>
+          <h2>1. Analyze Claim &amp; Propagation Network</h2>
+          <p class="muted">Paste a news headline/forward, simulate a spread topology, or upload a custom <code>source,target</code> retweet CSV/JSON graph.</p>
 
-          <label class="field-label" for="claimInput">News Headline / Social Post Text</label>
+          <label class="field-label" for="claimInput">News Headline / Social Forward Text</label>
           <textarea id="claimInput" rows="3" placeholder="Paste a news headline or forwarded claim...">BREAKING: Secret bank freeze tonight! Withdraw all cash immediately before 10 PM — share with everyone!</textarea>
 
           <div class="preset-row">
-            <button class="chip" data-preset="viral_fake" type="button">Preset: Urgent Hoax Forward</button>
-            <button class="chip" data-preset="organic_real" type="button">Preset: Official Science Update</button>
-            <button class="chip" data-preset="bot_burst" type="button">Preset: Coordinated Bot Spike</button>
+            <button class="chip" data-preset="viral_fake" type="button">Preset: Urgent Hoax</button>
+            <button class="chip" data-preset="organic_real" type="button">Preset: Official Update</button>
+            <button class="chip" data-preset="bot_burst" type="button">Preset: Bot Spike</button>
+            <button id="downloadSampleCsvBtn" class="chip" type="button">&#8595; Sample Retweet CSV</button>
           </div>
 
           <div class="controls-row">
             <div class="control-box">
               <label class="field-label" for="topologySelect">Propagation Topology</label>
               <select id="topologySelect">
-                <option value="echo_burst">Viral Echo-Chamber Burst (High branching, low verification)</option>
-                <option value="bot_chain">Bot-Amplified Chain (Rapid 1-hop star cascade)</option>
-                <option value="organic_tree">Organic Discussion Tree (Balanced multi-hop replies)</option>
+                <option value="echo_burst">Viral Echo-Chamber Burst (Multi-hop cascade)</option>
+                <option value="bot_chain">Bot-Amplified Chain (Rapid 1-hop star burst)</option>
+                <option value="organic_tree">Organic Discussion Tree (Balanced replies)</option>
+                <option value="custom_upload" disabled>Uploaded Custom Retweet Graph</option>
               </select>
             </div>
 
@@ -63,15 +65,19 @@
 
           <div class="btn-row">
             <button id="analyzeSimBtn" class="btn btn-primary" type="button">Run GraphSAGE Analysis</button>
-            <button id="addRetweetBtn" class="btn btn-secondary" type="button">+ Add Retweet Burst</button>
-            <button id="playSimBtn" class="btn btn-secondary" type="button">&#9654; Animate Spread</button>
+            <label class="btn btn-secondary file-btn" for="graphFileInput">
+              &#8593; Upload CSV / JSON Graph
+              <input id="graphFileInput" type="file" accept=".csv,.json,.txt" hidden />
+            </label>
+            <button id="addRetweetBtn" class="btn btn-secondary" type="button">+ Add Retweet</button>
+            <button id="playSimBtn" class="btn btn-secondary" type="button">&#9654; Animate</button>
           </div>
 
           <div class="result-card" id="simResultCard">
             <div class="result-header">
               <div>
                 <span class="small-label">GRAPHSAGE PREDICTION</span>
-                <div class="verdict" id="simVerdict">FAKE PROPAGATION PATTERN</div>
+                <div class="verdict" id="simVerdict">SUSPICIOUS / FAKE PATTERN</div>
               </div>
               <div class="risk-box">
                 <span class="small-label">RISK SCORE</span>
@@ -100,6 +106,11 @@
             </div>
 
             <div class="explain-box" id="simExplainBox"></div>
+
+            <div class="export-row">
+              <button id="exportPngBtn" class="btn btn-secondary btn-sm" type="button">&#128248; Download Audit PNG</button>
+              <button id="exportJsonBtn" class="btn btn-secondary btn-sm" type="button">&#128196; Export JSON Report</button>
+            </div>
           </div>
         </div>
 
@@ -108,7 +119,7 @@
             <h2>Interactive Propagation Cascade</h2>
             <span class="badge" id="simNodeBadge">34 Nodes &middot; 33 Edges</span>
           </div>
-          <p class="muted">Click any visible node on the canvas to attach a new sharer and watch the GNN update live.</p>
+          <p class="muted">Click any visible node on the canvas to attach a new sharer and watch the GNN recalculate live.</p>
           <div class="canvas-wrap">
             <canvas id="simCanvas" width="620" height="520"></canvas>
           </div>

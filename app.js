@@ -635,3 +635,189 @@ document.getElementById("runAuditBtn").addEventListener("click", () => {
 });
 
 init();
+// --- 6. Real-World CSV / JSON Network Upload & Audit Report Export ---
+function loadCustomEdgeList(edges, claimText) {
+  if (!edges.length) return;
+  const nodeMap = new Map();
+  const getId = (label) => {
+    const key = String(label).trim();
+    if (!nodeMap.has(key)) nodeMap.set(key, nodeMap.size);
+    return nodeMap.get(key);
+  };
+
+  const outDeg = new Map();
+  const inDeg = new Map();
+  const rawPairs = edges.map(([u, v]) => {
+    const a = getId(u);
+    const b = getId(v);
+    outDeg.set(a, (outDeg.get(a) || 0) + 1);
+    inDeg.set(b, (inDeg.get(b) || 0) + 1);
+    return [a, b];
+  });
+
+  // Identify root node (node with 0 incoming edges or highest outgoing degree)
+  let root = 0;
+  let bestScore = -1;
+  for (let i = 0; i < nodeMap.size; i++) {
+    const score = (inDeg.get(i) || 0) === 0 ? 1000 + (outDeg.get(i) || 0) : (outDeg.get(i) || 0);
+    if (score > bestScore) {
+      bestScore = score;
+      root = i;
+    }
+  }
+
+  const n = nodeMap.size;
+  const claimRisk = computeSensationalScore(claimText);
+  const branching = n > 1 ? (outDeg.get(root) || 1) / (n - 1) : 0.5;
+  const blendFake = Math.min(0.96, Math.max(0.08, 0.5 * claimRisk + 0.5 * branching));
+
+  const dim = realCentroid.length;
+  const x = Array.from({ length: n }, () =>
+    Array.from({ length: dim }, (_, d) => {
+      const base = (1 - blendFake) * realCentroid[d] + blendFake * fakeCentroid[d];
+      return base + (Math.random() - 0.5) * 0.035;
+    })
+  );
+
+  const src = [];
+  const dst = [];
+  rawPairs.forEach(([a, b]) => {
+    if (a !== b) {
+      src.push(a, b);
+      dst.push(b, a);
+    }
+  });
+
+  simState = { x, edgeIndex: [src, dst], root, positions: [] };
+  const topoSelect = document.getElementById("topologySelect");
+  topoSelect.querySelector('option[value="custom_upload"]').disabled = false;
+  topoSelect.value = "custom_upload";
+  document.getElementById("simHopSlider").value = 4;
+  updateStudioUI();
+}
+
+document.getElementById("graphFileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const claimText = document.getElementById("claimInput").value;
+
+  try {
+    let edges = [];
+    if (file.name.endsWith(".json")) {
+      const data = JSON.parse(text);
+      if (Array.isArray(data.edges)) {
+        edges = data.edges;
+      } else if (Array.isArray(data)) {
+        edges = data.map((row) => (Array.isArray(row) ? row : [row.source, row.target]));
+      }
+    } else {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      lines.forEach((line, idx) => {
+        const parts = line.split(/[,\t;]+/).map((p) => p.trim());
+        if (idx === 0 && isNaN(Number(parts[0])) && parts[0].toLowerCase() === "source") return;
+        if (parts.length >= 2) edges.push([parts[0], parts[1]]);
+      });
+    }
+    if (!edges.length) throw new Error("No valid source,target pairs found.");
+    loadCustomEdgeList(edges, claimText);
+  } catch (err) {
+    alert("Could not parse graph file. Provide CSV lines like 'source,target' or JSON { \"edges\": [[0,1],[0,2]] }.");
+  }
+  e.target.value = "";
+});
+
+document.getElementById("downloadSampleCsvBtn").addEventListener("click", () => {
+  const sampleCsv = [
+    "source,target",
+    "news_root,user_01", "news_root,user_02", "news_root,user_03", "news_root,user_04",
+    "news_root,user_05", "news_root,user_06", "news_root,user_07", "news_root,user_08",
+    "user_01,user_09", "user_01,user_10", "user_02,user_11", "user_02,user_12",
+    "user_03,user_13", "user_04,user_14", "user_09,user_15", "user_11,user_16"
+  ].join("\n");
+  const blob = new Blob([sampleCsv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "truthnode_sample_cascade.csv";
+  a.click();
+});
+
+document.getElementById("exportJsonBtn").addEventListener("click", () => {
+  const claim = document.getElementById("claimInput").value.trim();
+  const verdict = document.getElementById("simVerdict").textContent;
+  const risk = document.getElementById("simRiskScore").textContent;
+  const report = {
+    tool: "TruthNode GraphSAGE Misinformation Detector",
+    timestamp: new Date().toISOString(),
+    claim,
+    prediction: verdict,
+    fake_risk_score: risk,
+    gnn_fake_probability: document.getElementById("simFakePct").textContent,
+    baseline_fake_probability: document.getElementById("simBasePct").textContent,
+    network_summary: document.getElementById("simNodeBadge").textContent,
+  };
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "truthnode_verification_report.json";
+  a.click();
+});
+
+document.getElementById("exportPngBtn").addEventListener("click", () => {
+  const graphCanvas = document.getElementById("simCanvas");
+  const out = document.createElement("canvas");
+  out.width = 960;
+  out.height = 560;
+  const ctx = out.getContext("2d");
+
+  ctx.fillStyle = "#090d16";
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(12, 12, out.width - 24, out.height - 24);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 22px Segoe UI, sans-serif";
+  ctx.fillText("TruthNode — GNN Propagation Risk Audit", 32, 52);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px Segoe UI, sans-serif";
+  ctx.fillText(`Generated: ${new Date().toLocaleString()} | Model: 2-Layer GraphSAGE (UPFD PolitiFact)`, 32, 76);
+
+  const verdict = document.getElementById("simVerdict").textContent;
+  const risk = document.getElementById("simRiskScore").textContent;
+  ctx.fillStyle = verdict.includes("FAKE") ? "#f43f5e" : "#22c55e";
+  ctx.font = "bold 24px Segoe UI, sans-serif";
+  ctx.fillText(`${verdict} (${risk} Risk)`, 32, 122);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "14px Segoe UI, sans-serif";
+  ctx.fillText(`GraphSAGE Fake Prob: ${document.getElementById("simFakePct").textContent}`, 32, 156);
+  ctx.fillText(`Baseline MLP Prob: ${document.getElementById("simBasePct").textContent}`, 32, 180);
+  ctx.fillText(`Cascade Size: ${document.getElementById("simNodeBadge").textContent}`, 32, 204);
+
+  const claim = document.getElementById("claimInput").value.trim().slice(0, 160);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText("Analyzed Claim:", 32, 246);
+  ctx.fillStyle = "#f8fafc";
+  const words = claim.split(" ");
+  let line = "";
+  let y = 270;
+  words.forEach((w) => {
+    if ((line + w).length > 44) {
+      ctx.fillText(line, 32, y);
+      line = w + " ";
+      y += 22;
+    } else {
+      line += w + " ";
+    }
+  });
+  ctx.fillText(line, 32, y);
+
+  ctx.drawImage(graphCanvas, 450, 36, 480, 480);
+
+  const link = document.createElement("a");
+  link.download = "truthnode_audit_card.png";
+  link.href = out.toDataURL("image/png");
+  link.click();
+});
