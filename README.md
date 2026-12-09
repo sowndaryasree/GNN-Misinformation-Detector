@@ -1,8 +1,8 @@
-# 🕸️ GraphGuard — Early Detection of Fake News Propagation Using GNNs
+# 🕸️ TruthNode — Misinformation Detection Model (GNN)
 
-**GraphGuard** is an interactive graph machine learning web application and research prototype that detects deceptive news cascades early by analyzing social retweet propagation graphs with a **2-layer GraphSAGE Graph Neural Network** trained on the **UPFD (PolitiFact)** dataset.
+**TruthNode** is an interactive graph machine learning web application that detects deceptive news cascades early by analyzing social retweet propagation graphs with a **2-layer GraphSAGE Graph Neural Network** trained on the **UPFD (PolitiFact)** dataset.
 
-🔗 **Live Demo:** [gnn-misinformation-detector.vercel.app](https://gnn-misinformation-detector.vercel.app)
+🔗 **Live Demo:** [truthnode-gnn.vercel.app](https://truthnode-gnn.vercel.app)
 
 ---
 
